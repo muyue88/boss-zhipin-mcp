@@ -1,21 +1,120 @@
-"""Candidate evaluation — keyword-based scoring."""
+"""Candidate evaluation — MiniMax AI scoring."""
 
-from config import DEFAULT_JD
+import json
+import logging
+
+import httpx
+
+from config import DEFAULT_JD, MINIMAX_API_KEY, MINIMAX_GROUP_ID, MINIMAX_API_URL, EVAL_MODEL
+
+log = logging.getLogger("boss-evaluator")
 
 
 class CandidateEvaluator:
-    """Evaluates candidates against job requirements using keyword matching.
+    """Evaluates candidates against job requirements using MiniMax AI.
 
+    If MINIMAX_API_KEY is not configured, falls back to keyword-based scoring.
     For full AI evaluation, use Claude directly in the conversation
     and write scores back via boss_update_candidate.
     """
 
-    def evaluate(self, resume: dict, job_requirements: str = "") -> dict:
-        """Evaluate a candidate's resume against job requirements.
+    def __init__(self):
+        self._client = httpx.AsyncClient(timeout=30.0)
+
+    async def evaluate(self, resume: dict, job_requirements: str = "") -> dict:
+        """Evaluate a candidate's resume against job requirements using MiniMax AI.
 
         Returns:
             {score: 0-100, strengths: [], weaknesses: [], recommendation: str, summary: str}
         """
+        if not MINIMAX_API_KEY or not MINIMAX_GROUP_ID:
+            log.warning("MiniMax API key not configured, using fallback keyword matching")
+            return self._fallback_evaluate(resume, job_requirements)
+
+        resume_text = self._format_resume(resume)
+        requirements = job_requirements or DEFAULT_JD
+
+        # Build prompt for MiniMax
+        prompt = f"""
+你是一位资深的招聘专家，请根据以下岗位要求评估候选人的匹配度。
+
+岗位要求：
+{requirements}
+
+候选人简历：
+{resume_text}
+
+请按照以下JSON格式输出评估结果：
+{{
+  "score": 0-100,
+  "strengths": ["优势1", "优势2", ...],
+  "weaknesses": ["劣势1", "劣势2", ...],
+  "recommendation": "yes" | "maybe" | "no",
+  "summary": "评估总结（不超过100字）"
+}}
+
+评分标准：
+- 90-100分：非常匹配，强烈推荐
+- 70-89分：匹配度较高，可以考虑
+- 50-69分：基本匹配，需要进一步评估
+- 0-49分：匹配度低，不建议考虑
+"""
+
+        try:
+            response = await self._client.post(
+                MINIMAX_API_URL,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {MINIMAX_API_KEY}",
+                    "x-api-key": MINIMAX_API_KEY,
+                },
+                json={
+                    "model": EVAL_MODEL,
+                    "prompt": prompt,
+                    "max_tokens": 1024,
+                    "temperature": 0.7,
+                    "group_id": MINIMAX_GROUP_ID,
+                },
+            )
+
+            if response.status_code == 200:
+                result = response.json()
+                text = result.get("reply", "").strip()
+
+                # Parse JSON response
+                try:
+                    if text.startswith("```json"):
+                        text = text[7:-3].strip()
+                    elif text.startswith("{"):
+                        pass
+                    else:
+                        # Try to find JSON in response
+                        import re
+
+                        match = re.search(r"\{.*\}", text, re.DOTALL)
+                        if match:
+                            text = match.group(0)
+
+                    data = json.loads(text)
+                    return {
+                        "score": int(data.get("score", 50)),
+                        "strengths": data.get("strengths", ["需要人工评估"]),
+                        "weaknesses": data.get("weaknesses", ["无明显风险"]),
+                        "recommendation": data.get("recommendation", "maybe"),
+                        "summary": data.get("summary", "评估完成"),
+                    }
+                except json.JSONDecodeError:
+                    log.error(f"Failed to parse MiniMax response: {text}")
+
+            log.error(f"MiniMax API error: {response.status_code} - {response.text}")
+        except Exception as e:
+            log.error(f"MiniMax API request failed: {e}")
+
+        # Fallback to keyword matching if AI evaluation fails
+        return self._fallback_evaluate(resume, job_requirements)
+
+    def _fallback_evaluate(self, resume: dict, job_requirements: str = "") -> dict:
+        """Fallback keyword-based evaluation when AI is unavailable."""
         resume_text = self._format_resume(resume).lower()
         score = 50
         strengths = []

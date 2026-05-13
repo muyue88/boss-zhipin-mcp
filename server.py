@@ -410,9 +410,9 @@ async def boss_evaluate_candidate(
     resume: dict,
     job_requirements: str = "",
 ) -> dict:
-    """AI 评估候选人与岗位匹配度。
+    """AI 评估候选人与岗位匹配度（使用 MiniMax 模型）。
 
-    注意：如果没有配置 ANTHROPIC_API_KEY，会使用简单关键词匹配（分数仅供参考）。
+    注意：如果没有配置 MINIMAX_API_KEY 和 MINIMAX_GROUP_ID，会使用简单关键词匹配（分数仅供参考）。
     建议直接在 Claude 对话中评估候选人，然后用 boss_update_candidate 回写评分。
 
     Args:
@@ -422,7 +422,7 @@ async def boss_evaluate_candidate(
     Returns:
         评估结果：score (0-100), strengths, weaknesses, recommendation, summary
     """
-    return _evaluator.evaluate(resume, job_requirements)
+    return await _evaluator.evaluate(resume, job_requirements)
 
 
 @mcp.tool()

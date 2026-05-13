@@ -25,9 +25,11 @@ MIN_DELAY = 2.0  # 最小随机延迟（秒）
 MAX_DELAY = 5.0  # 最大随机延迟（秒）
 MAX_CANDIDATES_PER_SESSION = 30  # 单次会话最大抓取数
 
-# AI 评估
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-EVAL_MODEL = "claude-sonnet-4-20250514"
+# AI 评估 - MiniMax 配置
+MINIMAX_API_KEY = os.getenv("MINIMAX_API_KEY", "")
+MINIMAX_GROUP_ID = os.getenv("MINIMAX_GROUP_ID", "")
+MINIMAX_API_URL = "https://api.minimax.chat/v1/text/completion"
+EVAL_MODEL = "abab6.5-chat"
 
 # 搜索配置（从 search_profile.yaml 加载）
 PROFILE_FILE = os.path.join(os.path.dirname(__file__), "search_profile.yaml")
