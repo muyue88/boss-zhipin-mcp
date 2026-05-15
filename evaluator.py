@@ -14,8 +14,7 @@ class CandidateEvaluator:
     """Evaluates candidates against job requirements using MiniMax AI.
 
     If MINIMAX_API_KEY is not configured, falls back to keyword-based scoring.
-    For full AI evaluation, use Claude directly in the conversation
-    and write scores back via boss_update_candidate.
+    For enhanced evaluation, consider using MiniMax with more detailed prompts.
     """
 
     def __init__(self):
@@ -141,7 +140,7 @@ class CandidateEvaluator:
             "strengths": strengths or ["需要人工评估"],
             "weaknesses": weaknesses or ["无明显风险"],
             "recommendation": recommendation,
-            "summary": f"关键词匹配分数 {score}/100（简易评估，建议在对话中让 Claude 详细评估）",
+            "summary": f"关键词匹配分数 {score}/100（简易评估，可配置更详细的岗位要求进行深度评估）",
         }
 
     def _format_resume(self, resume: dict) -> str:

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "boss-recruiter": {
+      "command": "C:/Users/linmi/OneDrive/zhipin_program/boss-zhipin-mcp/.venv/Scripts/python.exe",
+      "args": ["C:/Users/linmi/OneDrive/zhipin_program/boss-zhipin-mcp/server.py"],
+      "env": {
+        "NO_PROXY": "localhost,127.0.0.1"
+      }
+    }
+  }
+}
